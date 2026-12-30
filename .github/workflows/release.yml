@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build runnable JAR
+        run: |
+          mkdir -p build dist
+          javac --release 11 -d build DisasterResponseSystem.java
+          jar --create --file dist/DisasterResponseSystem.jar --main-class DisasterResponseSystem -C build .
+
+      - name: Attach JAR to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/DisasterResponseSystem.jar --clobber
+          else
+            gh release create "$TAG" dist/DisasterResponseSystem.jar \
+              --title "$TAG - Initial Release" \
+              --generate-notes
+          fi
